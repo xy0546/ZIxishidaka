@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简自习室 - 专注学习打卡</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 极简自习室</h1>
+            <p>专注学习，自律打卡，一起进步</p>
+            <a href="leaderboard.html" class="btn-link">查看学习时长榜单</a>
+        </header>
+
+        <!-- 计时区域 -->
+        <div class="timer-card">
+            <div id="timer" class="timer-display">00:00:00</div>
+            <div class="timer-controls">
+                <button id="startBtn" onclick="startTimer()">开始专注</button>
+                <button id="stopBtn" onclick="stopTimer()" disabled>结束专注</button>
+                <button onclick="toggleFullscreen()">全屏专注</button>
+            </div>
+        </div>
+
+        <!-- 今日统计 -->
+        <div class="stats-card">
+            <h3>📊 今日学习统计</h3>
+            <p>今日时长：<span id="todayTime">0</span> 分钟</p>
+            <p>累计时长：<span id="totalTime">0</span> 分钟</p>
+            <p>连续打卡：<span id="streakDays">0</span> 天</p>
+        </div>
+
+        <!-- 打卡记录 -->
+        <div class="record-card">
+            <h3>📅 打卡记录</h3>
+            <div id="recordList"></div>
+        </div>
+    </div>
+
+    <script>
+        let timer;
+        let startTime;
+        let isRunning = false;
+
+        // 初始化数据
+        function initData() {
+            if (!localStorage.getItem('studyRecords')) {
+                localStorage.setItem('studyRecords', JSON.stringify([]));
+            }
+            updateStats();
+            renderRecords();
+        }
+
+        // 开始计时
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            startTime = new Date();
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            
+            timer = setInterval(() => {
+                const now = new Date();
+                const diff = Math.floor((now - startTime) / 1000);
+                const hours = String(Math.floor(diff / 3600)).padStart(2, '0');
+                const minutes = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+                const seconds = String(diff % 60).padStart(2, '0');
+                document.getElementById('timer').innerText = `${hours}:${minutes}:${seconds}`;
+            }, 1000);
+        }
+
+        // 结束计时并保存记录
+        function stopTimer() {
+            if (!isRunning) return;
+            clearInterval(timer);
+            isRunning = false;
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+
+            const endTime = new Date();
+            const duration = Math.floor((endTime - startTime) / 60000); // 分钟
+            if (duration <= 0) return;
+
+            const today = new Date().toISOString().split('T')[0];
+            const records = JSON.parse(localStorage.getItem('studyRecords'));
+            
+            // 更新今日时长
+            const todayRecord = records.find(r => r.date === today);
+            if (todayRecord) {
+                todayRecord.duration += duration;
+            } else {
+                records.push({ date: today, duration: duration });
+            }
+            
+            localStorage.setItem('studyRecords', JSON.stringify(records));
+            updateStats();
+            renderRecords();
+            alert(`太棒了！你今天学习了 ${duration} 分钟！`);
+        }
+
+        // 更新统计数据
+        function updateStats() {
+            const records = JSON.parse(localStorage.getItem('studyRecords'));
+            const today = new Date().toISOString().split('T')[0];
+            
+            const todayRecord = records.find(r => r.date === today);
+            const todayTime = todayRecord ? todayRecord.duration : 0;
+            const totalTime = records.reduce((sum, r) => sum + r.duration, 0);
+            
+            // 计算连续打卡天数
+            let streak = 0;
+            let checkDate = new Date();
+            while (true) {
+                const dateStr = checkDate.toISOString().split('T')[0];
+                const hasRecord = records.some(r => r.date === dateStr);
+                if (hasRecord) {
+                    streak++;
+                    checkDate.setDate(checkDate.getDate() - 1);
+                } else {
+                    break;
+                }
+            }
+
+            document.getElementById('todayTime').innerText = todayTime;
+            document.getElementById('totalTime').innerText = totalTime;
+            document.getElementById('streakDays').innerText = streak;
+        }
+
+        // 渲染打卡记录
+        function renderRecords() {
+            const records = JSON.parse(localStorage.getItem('studyRecords'));
+            const sortedRecords = records.sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            const html = sortedRecords.slice(0, 7).map(r => `
+                <div class="record-item">
+                    <span>${r.date}</span>
+                    <span>${r.duration} 分钟</span>
+                </div>
+            `).join('');
+            
+            document.getElementById('recordList').innerHTML = html;
+        }
+
+        // 全屏专注模式
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // 防止误退出
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && isRunning) {
+                alert('专注模式已暂停，请返回页面继续学习！');
+            }
+        });
+
+        initData();
+    </script>
+</body>
+</html>
